@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Queue Blaster</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #12121a;
+      --surface-2: #1a1a26;
+      --border: #2a2a3a;
+      --text: #e8e8f0;
+      --text-dim: #7a7a8e;
+      --accent: #ff2d55;
+      --accent-glow: rgba(255, 45, 85, 0.3);
+      --green: #34d399;
+      --green-glow: rgba(52, 211, 153, 0.3);
+      --yellow: #fbbf24;
+      --yellow-glow: rgba(251, 191, 36, 0.3);
+    }
+
+    html, body {
+      height: 100%;
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      position: relative;
+    }
+
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(rgba(255, 45, 85, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 45, 85, 0.03) 1px, transparent 1px);
+      background-size: 60px 60px;
+      animation: gridPulse 8s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    @keyframes gridPulse {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
+    }
+
+    /* Radial glow behind countdown */
+    .glow-orb {
+      position: fixed;
+      top: 30%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+      filter: blur(80px);
+      pointer-events: none;
+      z-index: 0;
+      animation: orbBreathe 6s ease-in-out infinite;
+    }
+
+    @keyframes orbBreathe {
+      0%, 100% { opacity: 0.3; transform: translate(-50%, -50%) scale(1); }
+      50% { opacity: 0.6; transform: translate(-50%, -50%) scale(1.1); }
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 720px;
+      padding: 2rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2rem;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-top: 2rem;
+    }
+
+    .header h1 {
+      font-size: 2.8rem;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      background: linear-gradient(135deg, var(--text) 0%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .header .subtitle {
+      margin-top: 0.5rem;
+      font-size: 1rem;
+      color: var(--text-dim);
+      font-weight: 400;
+    }
+
+    .event-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 1rem;
+      padding: 0.5rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+
+    .event-tag .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: blink 2s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    /* Status card */
+    .status-card {
+      width: 100%;
+      padding: 1.25rem 1.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      transition: border-color 0.4s;
+    }
+
+    .status-card.ready {
+      border-color: var(--green);
+      box-shadow: 0 0 30px var(--green-glow);
+    }
+
+    .status-card.not-ready {
+      border-color: var(--yellow);
+    }
+
+    .status-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      flex-shrink: 0;
+    }
+
+    .status-icon.ok { background: rgba(52, 211, 153, 0.15); }
+    .status-icon.warn { background: rgba(251, 191, 36, 0.15); }
+
+    .status-text h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .status-text p {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-top: 0.15rem;
+    }
+
+    /* Countdown */
+    .countdown-section {
+      text-align: center;
+      width: 100%;
+    }
+
+    .countdown-label {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      margin-bottom: 1rem;
+    }
+
+    .countdown {
+      display: flex;
+      justify-content: center;
+      gap: 0.75rem;
+    }
+
+    .countdown-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .countdown-digit {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 4rem;
+      font-weight: 700;
+      line-height: 1;
+      width: 100px;
+      padding: 0.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .countdown-digit::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .countdown-unit span:last-child {
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .colon {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 3.5rem;
+      font-weight: 700;
+      color: var(--accent);
+      align-self: flex-start;
+      padding-top: 0.5rem;
+      animation: colonBlink 1s step-end infinite;
+    }
+
+    @keyframes colonBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    /* Fired state */
+    .countdown-section.fired .countdown-digit {
+      color: var(--green);
+      border-color: var(--green);
+      box-shadow: 0 0 20px var(--green-glow);
+    }
+
+    .countdown-section.fired .colon {
+      color: var(--green);
+    }
+
+    .fired-message {
+      display: none;
+      margin-top: 1.5rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--green);
+      animation: fadeUp 0.5s ease-out;
+    }
+
+    .countdown-section.fired .fired-message {
+      display: block;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Setup section */
+    .setup-section {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .setup-section h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .setup-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .step {
+      display: flex;
+      gap: 1rem;
+      padding: 1rem 1.25rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      align-items: flex-start;
+      transition: all 0.3s;
+    }
+
+    .step:hover {
+      border-color: var(--accent);
+      background: var(--surface-2);
+    }
+
+    .step-number {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(255, 45, 85, 0.12);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .step-content h4 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+
+    .step-content p {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    .step-content code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      background: rgba(255, 45, 85, 0.1);
+      color: var(--accent);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+    }
+
+    /* Test button */
+    .test-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+      padding: 0.6rem 1.2rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .test-btn:hover {
+      border-color: var(--accent);
+      background: rgba(255, 45, 85, 0.08);
+    }
+
+    .test-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Config */
+    .config-section {
+      width: 100%;
+      padding: 1.25rem 1.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+
+    .config-section h3 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+    }
+
+    .config-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.5rem 0;
+    }
+
+    .config-row + .config-row {
+      border-top: 1px solid var(--border);
+    }
+
+    .config-row label {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+    }
+
+    .config-row .value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Tab counter */
+    .tab-slider {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .tab-slider button {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .tab-slider button:hover {
+      border-color: var(--accent);
+      background: rgba(255, 45, 85, 0.08);
+    }
+
+    .tab-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.1rem;
+      font-weight: 700;
+      min-width: 2ch;
+      text-align: center;
+    }
+
+    /* Footer */
+    .footer {
+      margin-top: 1rem;
+      padding-bottom: 2rem;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      opacity: 0.5;
+    }
+
+    /* Responsive */
+    @media (max-width: 500px) {
+      .countdown-digit {
+        font-size: 2.5rem;
+        width: 68px;
+        border-radius: 12px;
+      }
+      .colon {
+        font-size: 2.2rem;
+      }
+      .header h1 {
+        font-size: 2rem;
+      }
+      .countdown {
+        gap: 0.4rem;
+      }
+    }
+
+    /* Screen flash animation on fire */
+    @keyframes screenFlash {
+      0% { opacity: 0; }
+      10% { opacity: 0.15; }
+      100% { opacity: 0; }
+    }
+
+    .screen-flash {
+      position: fixed;
+      inset: 0;
+      background: var(--accent);
+      pointer-events: none;
+      z-index: 100;
+      opacity: 0;
+    }
+
+    .screen-flash.fire {
+      animation: screenFlash 1s ease-out;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="glow-orb"></div>
+  <div class="screen-flash" id="screenFlash"></div>
+
+  <div class="container">
+
+    <!-- Header -->
+    <div class="header">
+      <h1>Queue Blaster</h1>
+      <p class="subtitle">Auto-opens tabs right when the waiting room opens</p>
+      <div class="event-tag">
+        <span class="dot"></span>
+        SM Tickets — General Onsale
+      </div>
+    </div>
+
+    <!-- Pop-up Status -->
+    <div class="status-card not-ready" id="statusCard">
+      <div class="status-icon warn" id="statusIcon">⚠️</div>
+      <div class="status-text">
+        <h3 id="statusTitle">Pop-ups not tested yet</h3>
+        <p id="statusDesc">Follow the steps below, then hit "Test Pop-up"</p>
+      </div>
+    </div>
+
+    <!-- Countdown -->
+    <div class="countdown-section" id="countdownSection">
+      <div class="countdown-label" id="countdownLabel">Waiting room opens in</div>
+      <div class="countdown">
+        <div class="countdown-unit">
+          <div class="countdown-digit" id="hours">--</div>
+          <span>Hours</span>
+        </div>
+        <div class="colon">:</div>
+        <div class="countdown-unit">
+          <div class="countdown-digit" id="minutes">--</div>
+          <span>Min</span>
+        </div>
+        <div class="colon">:</div>
+        <div class="countdown-unit">
+          <div class="countdown-digit" id="seconds">--</div>
+          <span>Sec</span>
+        </div>
+      </div>
+      <div class="fired-message" id="firedMessage">🚀 All tabs launched! Pick your best queue spot.</div>
+    </div>
+
+    <!-- Setup Instructions -->
+    <div class="setup-section">
+      <h2>Setup (do this once)</h2>
+      <div class="setup-steps">
+        <div class="step">
+          <div class="step-number">1</div>
+          <div class="step-content">
+            <h4>Open Chrome Settings</h4>
+            <p>Go to <code>chrome://settings/content/popups</code> — paste this in your address bar and press Enter.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-number">2</div>
+          <div class="step-content">
+            <h4>Allow pop-ups for this page</h4>
+            <p>Under <strong>"Allowed to send pop-ups and use redirects"</strong>, click <strong>Add</strong> and enter the URL of this page. If running locally, add <code>[*.]github.io</code> or <code>file://</code>. If unsure, just toggle the main switch to <strong>Allow</strong> temporarily.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-number">3</div>
+          <div class="step-content">
+            <h4>Test it</h4>
+            <p>Click the button below. If a new SM Tickets tab opens, you're all set!</p>
+            <button class="test-btn" onclick="testPopup()">🧪 Test Pop-up</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Config -->
+    <div class="config-section">
+      <h3>Configuration</h3>
+      <div class="config-row">
+        <label>Target URL</label>
+        <span class="value" style="font-size: 0.7rem;">smtickets.com/tickets/SOFTWORLDTOUR</span>
+      </div>
+      <div class="config-row">
+        <label>Launch Time</label>
+        <span class="value">11:00 AM PHT</span>
+      </div>
+      <div class="config-row">
+        <label>Tabs to open</label>
+        <div class="tab-slider">
+          <button onclick="adjustTabs(-1)">−</button>
+          <span class="tab-count" id="tabCount">12</span>
+          <button onclick="adjustTabs(1)">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      Queue Blaster &mdash; Good luck! 🤞
+    </div>
+
+  </div>
+
+  <script>
+    // ─── CONFIG ──────────────────────────────────────────────
+    const TARGET_URL = 'https://smtickets.com/tickets/SOFTWORLDTOUR';
+
+    // Target: March 27, 2026, 11:00:00 AM PHT (UTC+8)
+    // PHT is UTC+8, so 11:00 AM PHT = 03:00 UTC
+    const DEFAULT_TARGET = new Date(Date.UTC(2026, 2, 27, 3, 0, 0)); // month is 0-indexed
+
+    // Test mode: add ?test=10 to URL to fire in 10 seconds (any number works)
+    const params = new URLSearchParams(window.location.search);
+    const testDelay = params.get('test');
+    const TARGET_UTC = testDelay
+      ? new Date(Date.now() + parseInt(testDelay, 10) * 1000)
+      : DEFAULT_TARGET;
+
+    if (testDelay) {
+      document.querySelector('.countdown-label').textContent =
+        'TEST MODE \u2014 firing in ' + testDelay + 's';
+      const tag = document.querySelector('.event-tag');
+      tag.textContent = '';
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.style.background = 'var(--yellow)';
+      tag.appendChild(dot);
+      tag.appendChild(document.createTextNode(' Test Mode Active'));
+    }
+
+    let TAB_COUNT = 12;
+    let hasFired = false;
+
+    // ─── TAB ADJUSTMENT ─────────────────────────────────────
+    function adjustTabs(delta) {
+      TAB_COUNT = Math.min(20, Math.max(1, TAB_COUNT + delta));
+      document.getElementById('tabCount').textContent = TAB_COUNT;
+    }
+
+    // ─── TEST POP-UP ────────────────────────────────────────
+    function testPopup() {
+      const w = window.open(TARGET_URL, '_blank');
+      const card = document.getElementById('statusCard');
+      const icon = document.getElementById('statusIcon');
+      const title = document.getElementById('statusTitle');
+      const desc = document.getElementById('statusDesc');
+
+      if (w) {
+        card.classList.remove('not-ready');
+        card.classList.add('ready');
+        icon.classList.remove('warn');
+        icon.classList.add('ok');
+        icon.textContent = '✅';
+        title.textContent = 'Pop-ups are working!';
+        desc.textContent = 'You\'re all set. Just keep this page open and wait for launch.';
+      } else {
+        icon.textContent = '❌';
+        title.textContent = 'Pop-ups are blocked';
+        desc.textContent = 'Follow the steps above to allow pop-ups, then try again.';
+      }
+    }
+
+    // ─── LAUNCH TABS ────────────────────────────────────────
+    function launchTabs() {
+      if (hasFired) return;
+      hasFired = true;
+
+      // Screen flash
+      const flash = document.getElementById('screenFlash');
+      flash.classList.add('fire');
+
+      // Open tabs with small stagger to avoid browser choking
+      let opened = 0;
+      for (let i = 0; i < TAB_COUNT; i++) {
+        setTimeout(() => {
+          window.open(TARGET_URL, '_blank');
+          opened++;
+        }, i * 150); // 150ms apart
+      }
+
+      // Update UI
+      const section = document.getElementById('countdownSection');
+      section.classList.add('fired');
+      document.getElementById('countdownLabel').textContent = 'Launched!';
+      document.getElementById('hours').textContent = '00';
+      document.getElementById('minutes').textContent = '00';
+      document.getElementById('seconds').textContent = '00';
+    }
+
+    // ─── COUNTDOWN LOOP ─────────────────────────────────────
+    function updateCountdown() {
+      const now = new Date();
+      const diff = TARGET_UTC.getTime() - now.getTime();
+
+      if (diff <= 0 && !hasFired) {
+        launchTabs();
+        return;
+      }
+
+      if (hasFired) return;
+
+      const totalSec = Math.floor(diff / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+
+      document.getElementById('hours').textContent = String(h).padStart(2, '0');
+      document.getElementById('minutes').textContent = String(m).padStart(2, '0');
+      document.getElementById('seconds').textContent = String(s).padStart(2, '0');
+
+      // Update page title with countdown
+      document.title = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')} — Queue Blaster`;
+    }
+
+    // Run every 250ms for accuracy
+    updateCountdown();
+    setInterval(updateCountdown, 250);
+  </script>
+
+</body>
+</html>
